@@ -73,7 +73,7 @@ export default function BookingClient({ physician, slots }: Props) {
   const [form, setForm] = useState({ patient_name: '', patient_dob: '', reason: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [bookingId, setBookingId] = useState<number | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,7 +91,8 @@ export default function BookingClient({ physician, slots }: Props) {
         setError(data.error ?? 'Something went wrong. Please try again.');
         return;
       }
-      setDone(true);
+      const data = await res.json();
+      setBookingId(data.id);
     } catch {
       setError('Network error. Please try again.');
     } finally {
@@ -99,7 +100,7 @@ export default function BookingClient({ physician, slots }: Props) {
     }
   };
 
-  if (done && selectedSlot) {
+  if (bookingId && selectedSlot) {
     return (
       <div className="text-center py-20">
         <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-5 ring-8 ring-emerald-50">
@@ -116,10 +117,22 @@ export default function BookingClient({ physician, slots }: Props) {
           <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
           Pending confirmation
         </div>
-        <p className="mt-6 text-sm text-slate-400">The clinic will confirm your appointment within one business day.</p>
-        <div className="mt-8">
-          <Link href="/" className="text-sm text-blue-600 hover:underline">
-            ← Book another appointment
+
+        <div className="mt-8 bg-slate-50 border border-slate-200 rounded-xl px-6 py-4 inline-block text-left">
+          <p className="text-xs text-slate-400 font-medium uppercase tracking-wide mb-1">Your booking reference</p>
+          <p className="text-2xl font-bold text-slate-900 tracking-tight">#{bookingId}</p>
+          <p className="text-xs text-slate-400 mt-1">Save this to check your appointment status</p>
+        </div>
+
+        <div className="mt-6 flex flex-col items-center gap-3">
+          <Link
+            href={`/booking/${bookingId}`}
+            className="px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            View appointment status
+          </Link>
+          <Link href="/" className="text-sm text-slate-400 hover:text-slate-600 transition-colors">
+            ← Back to home
           </Link>
         </div>
       </div>
