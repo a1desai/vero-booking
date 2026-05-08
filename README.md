@@ -13,18 +13,24 @@ Open [http://localhost:3000](http://localhost:3000). No database setup required 
 
 - **Patient flow:** `http://localhost:3000`
 - **Admin view:** `http://localhost:3000/admin`
+- **Booking status:** `http://localhost:3000/booking/[id]`
 
 ## What I built
 
-Two flows connected by a shared SQLite database:
+Three flows connected by a shared SQLite database:
 
 **Patient flow**
 1. Browse physicians (Family Medicine, Internal Medicine, Pediatrics, Cardiology)
 2. Select a date and an available 30-minute time slot
 3. Submit name, date of birth, and reason for visit → booking created with status `pending`
+4. Receive a reference number (e.g. `#7`) and a link to check status later
+
+**Booking status page**
+- Patients can return to `/booking/[id]` at any time to see their current status (pending, confirmed, or cancelled)
+- No account required — just the reference number from the confirmation screen
 
 **Admin view**
-- See all bookings across physicians in a table, sortable by status
+- See all bookings across physicians in a table, filterable by status
 - Confirm or cancel pending/confirmed bookings with one click
 - Stat cards at the top double as filter tabs (All / Pending / Confirmed / Cancelled)
 - Cancelling a booking makes that slot available again for patients
