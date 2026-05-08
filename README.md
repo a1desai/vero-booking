@@ -13,7 +13,7 @@ Open [http://localhost:3000](http://localhost:3000). No database setup required 
 
 - **Patient flow:** `http://localhost:3000`
 - **Admin view:** `http://localhost:3000/admin`
-- **Booking status:** `http://localhost:3000/booking/[id]`
+- **Booking status:** `http://localhost:3000/booking/[id]` (e.g. `http://localhost:3000/booking/1`)
 
 ## What I built
 
