@@ -28,9 +28,14 @@ function groupByDate(slots: TimeSlot[]): Record<string, TimeSlot[]> {
 }
 
 function fmtDate(dateStr: string) {
-  return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric',
-  });
+  const d = new Date(dateStr + 'T12:00:00');
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === tomorrow.toDateString()) return 'Tomorrow';
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 function fmtTime(iso: string) {
@@ -39,9 +44,29 @@ function fmtTime(iso: string) {
   });
 }
 
+function fmtDateFull(dateStr: string) {
+  return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric',
+  });
+}
+
+function splitAmPm(slots: TimeSlot[]) {
+  const am = slots.filter((s) => new Date(s.datetime).getHours() < 12);
+  const pm = slots.filter((s) => new Date(s.datetime).getHours() >= 12);
+  return { am, pm };
+}
+
+const SPECIALTY_STYLES: Record<string, { bg: string; text: string }> = {
+  'Family Medicine':   { bg: 'bg-blue-100',   text: 'text-blue-700' },
+  'Internal Medicine': { bg: 'bg-violet-100', text: 'text-violet-700' },
+  'Pediatrics':        { bg: 'bg-emerald-100', text: 'text-emerald-700' },
+  'Cardiology':        { bg: 'bg-rose-100',   text: 'text-rose-700' },
+};
+
 export default function BookingClient({ physician, slots }: Props) {
   const grouped = groupByDate(slots);
   const dates = Object.keys(grouped).sort();
+  const style = SPECIALTY_STYLES[physician.specialty] ?? { bg: 'bg-slate-100', text: 'text-slate-600' };
 
   const [selectedDate, setSelectedDate] = useState(dates[0] ?? '');
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
@@ -53,7 +78,6 @@ export default function BookingClient({ physician, slots }: Props) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSlot) return;
-
     setSubmitting(true);
     setError(null);
     try {
@@ -78,55 +102,68 @@ export default function BookingClient({ physician, slots }: Props) {
   if (done && selectedSlot) {
     return (
       <div className="text-center py-20">
-        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-5">
-          <svg className="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-5 ring-8 ring-emerald-50">
+          <svg className="w-7 h-7 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-2">Request Submitted</h2>
-        <p className="text-slate-500 mb-1">
-          {physician.name} &mdash; {fmtDate(new Date(selectedSlot.datetime).toLocaleDateString('en-CA'))} at {fmtTime(selectedSlot.datetime)}
+        <h2 className="text-2xl font-bold text-slate-900 mb-2">Request submitted</h2>
+        <p className="text-slate-500 mb-1">{physician.name}</p>
+        <p className="text-slate-500">
+          {fmtDateFull(new Date(selectedSlot.datetime).toLocaleDateString('en-CA'))} &middot; {fmtTime(selectedSlot.datetime)}
         </p>
-        <p className="text-sm text-amber-600 font-medium mt-2 mb-8">Pending confirmation from the clinic</p>
-        <Link href="/" className="text-blue-600 hover:underline text-sm">
-          ← Book another appointment
-        </Link>
+        <div className="mt-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 text-sm font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+          Pending confirmation
+        </div>
+        <p className="mt-6 text-sm text-slate-400">The clinic will confirm your appointment within one business day.</p>
+        <div className="mt-8">
+          <Link href="/" className="text-sm text-blue-600 hover:underline">
+            ← Book another appointment
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
     <div>
-      <Link href="/" className="text-sm text-blue-600 hover:underline mb-6 inline-block">
-        ← All Physicians
+      <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors mb-8">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M9 11L5 7l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+        All physicians
       </Link>
 
-      <div className="flex items-center gap-4 mb-8">
-        <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xl shrink-0">
-          {physician.name.split(' ').slice(-1)[0][0]}
+      {/* Physician header */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center gap-4 mb-8 shadow-sm">
+        <div className={`w-14 h-14 rounded-full flex items-center justify-center font-semibold text-lg shrink-0 ${style.bg} ${style.text}`}>
+          {physician.name.replace('Dr. ', '').split(' ').map((n) => n[0]).join('').slice(0, 2)}
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{physician.name}</h1>
-          <p className="text-blue-600 text-sm">{physician.specialty}</p>
+          <p className="font-semibold text-slate-900 text-lg">{physician.name}</p>
+          <p className={`text-sm font-medium mt-0.5 ${style.text}`}>{physician.specialty}</p>
         </div>
       </div>
 
       {slots.length === 0 ? (
-        <p className="text-slate-500">No available appointments. Please check back later.</p>
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-400 shadow-sm">
+          No available appointments. Please check back later.
+        </div>
       ) : (
         <>
-          {/* Date picker */}
+          {/* Date tabs */}
           <section className="mb-6">
-            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Select a Date</h2>
-            <div className="flex flex-wrap gap-2">
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Select a date</p>
+            <div className="flex gap-2 flex-wrap">
               {dates.map((date) => (
                 <button
                   key={date}
                   onClick={() => { setSelectedDate(date); setSelectedSlot(null); }}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     selectedDate === date
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:border-blue-300'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600'
                   }`}
                 >
                   {fmtDate(date)}
@@ -135,82 +172,135 @@ export default function BookingClient({ physician, slots }: Props) {
             </div>
           </section>
 
-          {/* Time slot grid */}
-          {selectedDate && (
-            <section className="mb-8">
-              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Select a Time</h2>
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                {(grouped[selectedDate] ?? []).map((slot) => (
-                  <button
-                    key={slot.id}
-                    onClick={() => setSelectedSlot(slot)}
-                    className={`py-2 rounded-lg text-sm font-medium transition-colors ${
-                      selectedSlot?.id === slot.id
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-600'
-                    }`}
-                  >
-                    {fmtTime(slot.datetime)}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
+          {/* Slot grid */}
+          {selectedDate && (() => {
+            const { am, pm } = splitAmPm(grouped[selectedDate] ?? []);
+            return (
+              <section className="bg-white border border-slate-200 rounded-xl p-5 mb-8 shadow-sm">
+                <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">
+                  {fmtDateFull(selectedDate)}
+                </p>
+                {am.length > 0 && (
+                  <div className="mb-5">
+                    <p className="text-xs text-slate-400 mb-2 font-medium">Morning</p>
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                      {am.map((slot) => (
+                        <button
+                          key={slot.id}
+                          onClick={() => setSelectedSlot(slot)}
+                          className={`py-2 rounded-lg text-sm font-medium transition-all ${
+                            selectedSlot?.id === slot.id
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'bg-slate-50 border border-slate-200 text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700'
+                          }`}
+                        >
+                          {fmtTime(slot.datetime)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {pm.length > 0 && (
+                  <div>
+                    <p className="text-xs text-slate-400 mb-2 font-medium">Afternoon</p>
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                      {pm.map((slot) => (
+                        <button
+                          key={slot.id}
+                          onClick={() => setSelectedSlot(slot)}
+                          className={`py-2 rounded-lg text-sm font-medium transition-all ${
+                            selectedSlot?.id === slot.id
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'bg-slate-50 border border-slate-200 text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700'
+                          }`}
+                        >
+                          {fmtTime(slot.datetime)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           {/* Patient form */}
           {selectedSlot && (
-            <form onSubmit={handleSubmit} className="border-t border-slate-200 pt-8">
-              <h2 className="text-lg font-semibold text-slate-900 mb-1">Your Information</h2>
-              <p className="text-sm text-slate-400 mb-6">
-                {fmtDate(selectedDate)} at {fmtTime(selectedSlot.datetime)} with {physician.name}
-              </p>
+            <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+              <div className="flex items-start justify-between mb-6">
+                <div>
+                  <h2 className="font-semibold text-slate-900 text-lg">Your information</h2>
+                  <p className="text-sm text-slate-400 mt-0.5">
+                    {fmtDateFull(selectedDate)} &middot; {fmtTime(selectedSlot.datetime)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSlot(null)}
+                  className="text-xs text-slate-400 hover:text-slate-600 underline"
+                >
+                  Change time
+                </button>
+              </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Full name</label>
                   <input
                     type="text"
                     required
                     placeholder="Jane Smith"
                     value={form.patient_name}
                     onChange={(e) => setForm((f) => ({ ...f, patient_name: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Date of Birth</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Date of birth</label>
                   <input
                     type="date"
                     required
                     value={form.patient_dob}
                     max={new Date().toISOString().split('T')[0]}
                     onChange={(e) => setForm((f) => ({ ...f, patient_dob: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Reason for Visit</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Reason for visit</label>
                   <textarea
                     required
                     rows={3}
                     placeholder="Briefly describe the reason for your visit..."
                     value={form.reason}
                     onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none transition-shadow"
                   />
                 </div>
 
-                {error && <p className="text-sm text-red-600">{error}</p>}
+                {error && (
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className="shrink-0">
+                      <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5"/>
+                      <path d="M7 4v3M7 9.5v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                    </svg>
+                    {error}
+                  </div>
+                )}
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                  className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 transition-colors"
                 >
                   {submitting ? 'Submitting…' : 'Request Appointment'}
                 </button>
+
+                <p className="text-xs text-center text-slate-400">
+                  Your information is kept private and only shared with the clinic.
+                </p>
               </div>
             </form>
           )}
